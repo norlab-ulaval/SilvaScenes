@@ -36,9 +36,9 @@
   --d-bfwb: #4a8f38;
 
   /* type */
-  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
-  --font-body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-display: "Google Sans Variable", "Google Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-body: "Google Sans Variable", "Google Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "Google Sans Code Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --wrap: 1120px;
   --measure: 68ch;
@@ -105,12 +105,11 @@ body { hyphens: manual; -webkit-hyphens: manual; }
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 h2 {
   font-size: clamp(1.7rem, 3.2vw, 2.3rem);
-  font-weight: 700;
-  font-stretch: 112%;
-  line-height: 1.12;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
 }
-h3 { font-size: 1.2rem; font-weight: 650; line-height: 1.25; }
+h3 { font-size: 1.2rem; font-weight: 500; line-height: 1.25; }
 .eyebrow {
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -145,9 +144,8 @@ body::before {
 }
 .brand {
   font-family: var(--font-display);
-  font-weight: 750;
-  font-stretch: 115%;
-  font-size: 1.05rem;
+  font-weight: 600;
+  font-size: 1.1rem;
   font-style: italic;
   color: var(--name);
   text-decoration: none;
@@ -183,10 +181,9 @@ body::before {
 .hero .eyebrow { color: var(--hero-muted); }
 .hero h1 {
   font-size: clamp(1.9rem, 4.6vw, 3.35rem);
-  font-weight: 750;
-  font-stretch: 112%;
-  line-height: 1.06;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
   max-width: 30ch;
 }
 .hero h1 i { font-style: italic; color: var(--name); }
@@ -264,7 +261,7 @@ body::before {
 figure { margin: 0; display: grid; gap: 0.7rem; min-width: 0; }
 figcaption { font-size: 0.88rem; line-height: 1.5; color: var(--muted); max-width: 90ch; }
 .plate {
-  background: var(--plate);
+  background: transparent;    /* the statistics figure is transparent and follows the text colour */
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 0.75rem;
@@ -280,6 +277,8 @@ figcaption { font-size: 0.88rem; line-height: 1.5; color: var(--muted); max-widt
 }
 .zoom img { width: 100%; border-radius: 3px; }
 .plate .zoom img { border-radius: 0; }
+/* Paper figures inlined by the script: text and axes take the page's text colour in both themes. */
+svg.fig-svg { display: block; width: 100%; height: auto; color: var(--ink); }
 .fig-narrow { max-width: 640px; }
 
 /* ---- Interactive map -------------------------------------- */
@@ -298,9 +297,6 @@ figcaption { font-size: 0.88rem; line-height: 1.5; color: var(--muted); max-widt
 .map-controls { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; font-size: 0.86rem; }
 .map-domain-ui { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem; min-width: 0; }
 .map-domain-ui[hidden], .map-controls[hidden], .map-note[hidden] { display: none; }
-.map-opacity { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.82rem; }
-.map-opacity input { width: 7rem; accent-color: var(--primary); margin: 0; }
-.map-opacity .num { min-width: 3.2rem; font-size: 0.78rem; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; color: var(--muted); font-size: 0.8rem; }
 .map-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .map-note { font-size: 0.84rem; color: var(--muted); }
@@ -314,8 +310,14 @@ figcaption { font-size: 0.88rem; line-height: 1.5; color: var(--muted); max-widt
 .map .leaflet-bar a, .map .leaflet-bar a:hover { background: var(--surface); color: var(--ink); border-bottom-color: var(--line); }
 .map .leaflet-control-attribution { background: var(--surface); color: var(--muted); font-size: 0.68rem; opacity: 0.9; }
 .map .leaflet-control-attribution a { color: var(--muted); }
-:root[data-theme="dark"] .map.osm-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
-.pop-name { font-family: var(--font-display); font-weight: 650; font-size: 1rem; }
+/* Fallback basemap: shown in greys, so the bioclimatic domains are the only colours on the map. */
+.map.osm-tiles .leaflet-tile-pane { filter: grayscale(1) contrast(0.85) brightness(1.08); }
+:root[data-theme="dark"] .map.osm-tiles .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.95) contrast(0.9); }
+/* Fallback basemap only (the vector basemap draws the domains under its labels): the domains are
+   blended into the raster tiles, so place names stay readable through the colours. */
+.map.osm-tiles .leaflet-domains-pane { mix-blend-mode: multiply; }
+:root[data-theme="dark"] .map.osm-tiles .leaflet-domains-pane { mix-blend-mode: screen; }
+.pop-name { font-family: var(--font-display); font-weight: 600; font-size: 1rem; }
 .pop-coord { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
 .pop-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 0.1rem 0.9rem; margin: 0.5rem 0 0; }
 .pop-stats dd { margin: 0; font-family: var(--font-mono); font-size: 1rem; font-variant-numeric: tabular-nums; }
@@ -433,6 +435,8 @@ td.best { font-weight: 700; color: var(--primary); }
 dialog.lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
 dialog.lightbox::backdrop { background: rgba(5, 10, 7, 0.88); }
 dialog.lightbox img { max-width: 96vw; max-height: 90vh; width: auto; height: auto; background: #ffffff; border-radius: 3px; cursor: zoom-out; }
+dialog.lightbox img[hidden], dialog.lightbox .lightbox-panel[hidden] { display: none; }  /* the global img rule would show it */
+dialog.lightbox .lightbox-panel { background: var(--bg); color: var(--ink); border-radius: 3px; padding: 1rem; cursor: zoom-out; box-sizing: border-box; }
 dialog.lightbox form { display: flex; justify-content: flex-end; padding-bottom: 0.4rem; }
 dialog.lightbox button { background: #ffffff; color: #14211a; border: 0; border-radius: 3px; padding: 0.3rem 0.7rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
 

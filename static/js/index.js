@@ -227,18 +227,70 @@
     renderOptions();
   }
 
+  /* Paper figures marked data-inline are transparent SVGs whose text and axes use currentColor.
+     As an <img> they cannot see the page's theme, so they are placed in the page itself, where
+     they take the text colour of the light or dark theme. Without scripts the <img> stays. */
+  function inlineFigures() {
+    if (!window.fetch || !window.DOMParser) return;
+    var imgs = document.querySelectorAll("img[data-inline]");
+    // Load each figure once it is about a screen away, as the lazy <img> did.
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { io.unobserve(e.target); inline(e.target); }
+        });
+      }, { rootMargin: "1200px 0px" });
+      imgs.forEach(function (img) { io.observe(img); });
+    } else {
+      imgs.forEach(inline);
+    }
+  }
+  function inline(img) {
+    var src = img.getAttribute("src");
+    fetch(src).then(function (r) {
+      if (!r.ok) throw new Error(src);
+      return r.text();
+    }).then(function (text) {
+      var svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+      if (!svg || svg.nodeName.toLowerCase() !== "svg") return;
+      svg = document.importNode(svg, true);
+      svg.removeAttribute("width");   // sized by CSS, proportions from the viewBox
+      svg.removeAttribute("height");
+      svg.setAttribute("class", "fig-svg");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", img.getAttribute("alt") || "");
+      img.parentNode.replaceChild(svg, img);
+    }).catch(function () { /* keep the <img> */ });
+  }
+
   function bindLightbox() {
     var dlg = document.getElementById("lightbox");
     if (!dlg || typeof dlg.showModal !== "function") return;
     var img = dlg.querySelector("img");
+    var panel = dlg.querySelector(".lightbox-panel");
     document.querySelectorAll("button.zoom").forEach(function (b) {
       b.addEventListener("click", function () {
-        var src = b.querySelector("img");
-        img.src = src.getAttribute("src");
-        img.alt = src.getAttribute("alt") || "";
+        var svg = b.querySelector("svg.fig-svg");
+        if (svg && panel) {
+          // Inlined figure: shown on the page's own background so it follows the theme.
+          var vb = svg.viewBox.baseVal, ratio = vb.width / vb.height;
+          panel.textContent = "";
+          panel.appendChild(svg.cloneNode(true));
+          panel.style.width = "min(96vw, calc((90vh - 2rem) * " + ratio.toFixed(4) + " + 2rem))";
+          panel.hidden = false;
+          img.hidden = true;
+          img.removeAttribute("src");
+        } else {
+          var src = b.querySelector("img");
+          img.src = src.getAttribute("src");
+          img.alt = src.getAttribute("alt") || "";
+          img.hidden = false;
+          if (panel) { panel.hidden = true; panel.textContent = ""; }
+        }
         dlg.showModal();
       });
     });
+    if (panel) panel.addEventListener("click", function () { dlg.close(); });
     img.addEventListener("click", function () { dlg.close(); });
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
   }
@@ -285,14 +337,15 @@
   ];
   /* Opening / reset view: fitted to the forest markers, with this margin (in pixels) around them. */
   var HOME_PADDING = [36, 36];
-  /* Opacity of the bioclimatic domain colours when the page opens (0 to 1). */
-  var DOMAIN_OPACITY = 0.6;
+  /* Opacity of the bioclimatic domain colours (0 to 1). At 1 they match the paper's figure; the
+     vector basemap draws its water, roads and labels on top of them. */
+  var DOMAIN_OPACITY = 1;
   /* Bioclimatic domain polygons, drawn under the markers and coloured like the species explorer.
      Source: Classification écologique du territoire québécois, Ministère des Ressources naturelles
      et des Forêts (CC-BY 4.0), simplified. Features are matched to a domain by searching their
      text attributes for the keywords below (French or English). */
   var DOMAINS_URL = "static/data/bioclimatic_domains.geojson?v=20261111n";
-  var DOMAINS_CREDIT = 'Bioclimatic domains: <a href="https://www.donneesquebec.ca/recherche/dataset/systeme-hierarchique-de-classification-ecologique-du-territoire" target="_blank" rel="noopener">MRNF, Gouvernement du Québec</a> (CC-BY 4.0)';
+  var DOMAINS_CREDIT = 'Domains: <a href="https://www.donneesquebec.ca/recherche/dataset/systeme-hierarchique-de-classification-ecologique-du-territoire" target="_blank" rel="noopener">MRNF Québec</a> (CC BY 4.0)';
   var DOMAIN_STYLES = [
     { key: "smbh", name: "Sugar maple–Bitternut hickory", color: "#d9c400", match: ["caryer", "hickory"] },
     { key: "smbw", name: "Sugar maple–Basswood", color: "#f09a1a", match: ["tilleul", "basswood"] },
@@ -310,19 +363,21 @@
     }
     return null;
   }
-  /* Basemap. By default the map uses OpenStreetMap's standard tiles, which need no account.
-     To use CARTO's lighter Positron / Dark Matter styles instead, request a free key at
-     https://carto.com/basemaps/apikey/ and paste it between the quotes below. */
-  var CARTO_KEY = "";
+  /* Basemap. The map is drawn from OpenFreeMap's vector tiles (free, no account or key), so the
+     bioclimatic domains can be slipped in between the ground and the labels: place names, roads and
+     borders stay on top of the colours, and lakes and rivers keep their water colour. If the vector
+     map cannot be shown (no WebGL, or the style cannot be reached), the page falls back to
+     OpenStreetMap's standard raster tiles. */
+  var VECTOR_STYLES = {
+    light: "https://tiles.openfreemap.org/styles/positron",
+    dark: "https://tiles.openfreemap.org/styles/dark"
+  };
   var MARKER_RADIUS_DEG = 0.0375; // degrees of latitude: a disc about 0.075 degree (8.3 km) in diameter
   var MARKER_MIN_PX = 4;        // smallest radius on screen, so markers survive zooming far out
   var MARKER_OUTLINE = 0.2;     // outline width as a fraction of the radius
   var OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   var OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
-  var CARTO_TILES = {
-    light: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=",
-    dark: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key="
-  };
+  var VECTOR_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' + OSM_CREDIT;
 
   function initMap() {
     var host = document.getElementById("forest-map");
@@ -336,66 +391,159 @@
       maxZoom: 15,
       zoomSnap: 0.1
     });
+    // Credit Leaflet without its flag icon, so the credit line stays short (one line on most screens).
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
     map.fitBounds(home, { padding: HOME_PADDING });
     map.on("click", function () { map.scrollWheelZoom.enable(); });
     host.addEventListener("mouseleave", function () { map.scrollWheelZoom.disable(); });
 
     function theme() { return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
-    var loaded = 0, failed = 0;
-    var tiles;
-    if (CARTO_KEY) {
-      tiles = L.tileLayer(CARTO_TILES[theme()] + CARTO_KEY, {
-        subdomains: "abcd",
-        maxZoom: 19,
-        attribution: OSM_CREDIT + ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
-      }).addTo(map);
-      document.addEventListener("silvascenes-theme", function () { tiles.setUrl(CARTO_TILES[theme()] + CARTO_KEY); });
-    } else {
-      host.classList.add("osm-tiles"); // dark mode dims these tiles with a CSS filter
-      tiles = L.tileLayer(OSM_TILES, { maxZoom: 19, attribution: OSM_CREDIT }).addTo(map);
+    function showMapNote() {
+      var note = document.getElementById("map-note");
+      if (note) note.hidden = false;
+    }
+    // Fallback basemap: OpenStreetMap's raster tiles, with the domains blended in by the CSS.
+    function useRasterTiles() {
+      host.classList.add("osm-tiles");
+      var tiles = L.tileLayer(OSM_TILES, { maxZoom: 19, attribution: OSM_CREDIT }).addTo(map);
+      var loaded = 0, failed = 0;
+      // If the basemap cannot be reached, say so instead of leaving an unexplained blank map.
+      tiles.on("tileload", function () { loaded++; });
+      tiles.on("tileerror", function () { if (!loaded && ++failed === 4) showMapNote(); });
+      if (domainLayer) domainLayer.setStyle({ fillOpacity: domainOpacity }); // colours back on the Leaflet layer
     }
 
-    // If the basemap cannot be reached, say so instead of leaving an unexplained blank map.
-    tiles.on("tileload", function () { loaded++; });
-    tiles.on("tileerror", function () {
-      failed++;
-      if (!loaded && failed === 4) {
-        var note = document.getElementById("map-note");
-        if (note) note.hidden = false;
-      }
-    });
+    var vector = null;        // the MapLibre map, when the vector basemap is used
+    var vectorLayer = null;   // the Leaflet layer that holds it
+    var domainData = null;    // the domain polygons, each tagged with its colour
+    var domainLayer = null;   // the same polygons in Leaflet, for the hover labels (and colours in the fallback)
+    var domainOpacity = DOMAIN_OPACITY;
 
-    // Bioclimatic domains, drawn below the markers when the GeoJSON file is present.
+    /* Adds the domains to the vector map, under its first line or label layer (roads, borders,
+       names), then draws the water again on top so the St. Lawrence and the lakes stay blue.
+       Called when the style loads (also after a theme change) and when the polygons arrive. */
+    function addVectorDomains() {
+      if (!vector || !domainData || vector.getSource("domains")) return;
+      try {
+        var layers = vector.getStyle().layers, before, water;
+        for (var i = 0; i < layers.length; i++) {
+          if (layers[i].id === "water") water = layers[i];
+          if (!before && (layers[i].type === "line" || layers[i].type === "symbol")) before = layers[i].id;
+        }
+        vector.addSource("domains", { type: "geojson", data: domainData });
+        vector.addLayer({
+          id: "domains", type: "fill", source: "domains",
+          paint: { "fill-color": ["get", "color"], "fill-opacity": domainOpacity }
+        }, before);
+        if (water) {
+          var waterAgain = JSON.parse(JSON.stringify(water));
+          waterAgain.id = "water-over-domains";
+          vector.addLayer(waterAgain, before);
+        }
+      } catch (e) { /* style not ready yet: "style.load" will call this again */ }
+    }
+    if (window.maplibregl && L.maplibreGL) {
+      try {
+        vectorLayer = L.maplibreGL({
+          style: VECTOR_STYLES[theme()],
+          attributionControl: { customAttribution: VECTOR_CREDIT }, // credit line in Leaflet's corner
+          padding: 0.15,   // drawn a little beyond the view on each side (fraction of the view)
+          fadeDuration: 0  // show tiles as soon as they arrive, without fading in
+        });
+        /* The binding moves its canvas with Leaflet at once, but only redraws the vector map at a
+           later frame (and at most every 32 ms), so during the flight to a forest the base map and
+           the domains lag behind the markers, then snap into place. Redraw it right away instead,
+           in the same frame as Leaflet's move. */
+        vectorLayer._throttledUpdate = function (e) {
+          this._update(e);
+          if (this._glMap && !this._zooming) this._glMap.redraw();
+        };
+        // A flight (to a forest, or Reset view) counts as one long zoom for the binding, which then
+        // skips its usual update until the end. Keep the canvas placed and drawn at every frame.
+        // (Button and wheel zooms use Leaflet's CSS animation instead, which the binding handles.)
+        var pinchZoom = vectorLayer._pinchZoom;
+        vectorLayer._pinchZoom = function (e) {
+          if (map._animatingZoom || !this._glMap) return pinchZoom.call(this, e);
+          var zooming = this._zooming;
+          this._zooming = false;
+          this._update(e);
+          this._zooming = zooming;
+          this._glMap.redraw();
+        };
+        vectorLayer.addTo(map);
+        vector = vectorLayer.getMaplibreMap();
+      } catch (e) { vectorLayer = vector = null; } // e.g. no WebGL
+    }
+    if (vector) {
+      var styleReady = false;
+      vector.on("style.load", function () { styleReady = true; addVectorDomains(); });
+      vector.on("error", function () {
+        // The style itself could not be loaded: switch to the raster tiles. (Later errors, such as
+        // one missing tile, are left to MapLibre.)
+        if (styleReady || !vectorLayer) return;
+        var failedLayer = vectorLayer;
+        vectorLayer = vector = null;
+        setTimeout(function () { map.removeLayer(failedLayer); useRasterTiles(); }, 0);
+      });
+      document.addEventListener("silvascenes-theme", function () {
+        if (vector) vector.setStyle(VECTOR_STYLES[theme()], { diff: false }); // fires "style.load" again
+      });
+    } else {
+      useRasterTiles();
+    }
+
+    // Bioclimatic domains. With the vector basemap they are drawn inside it (see addVectorDomains) and
+    // the Leaflet copy below is invisible, kept only for its hover labels. With the raster fallback the
+    // Leaflet copy carries the colours, and the CSS blends its pane into the tiles.
     map.createPane("domains").style.zIndex = 350;
+    /* Leaflet only redraws vector layers once a move has ended, and only over the view plus a 10 %
+       margin. During an animated move (the pan to a clicked forest, the flight to a table row) the
+       domain colours would leave the newly revealed area blank or stretched, then snap into place.
+       These renderers redraw at every animation frame instead, so the colours follow the map. */
+    function liveRenderer(pane) {
+      var r = L.svg({ pane: pane, padding: 0.5 });
+      // Redraw right away, in the same frame as the move: Leaflet moves the map at most once per
+      // frame, and a deferred redraw would show every other frame from a stale, misplaced drawing.
+      map.on("move", function () {
+        if (r._map && !map._animatingZoom) r._reset(); // CSS zoom animations are already smooth
+      });
+      // Leaflet rounds circle radii to whole pixels, so a circle redrawn at every frame of a flight
+      // would grow in visible steps. Draw it with its exact radius instead.
+      r._updateCircle = function (layer) {
+        var p = layer._point, rx = layer._radius, ry = layer._radiusY || rx;
+        var arc = "a" + rx + "," + ry + " 0 1,0 ";
+        this._setPath(layer, layer._empty() ? "M0 0" :
+          "M" + (p.x - rx) + "," + p.y + arc + (2 * rx) + ",0 " + arc + (-2 * rx) + ",0 ");
+      };
+      return r;
+    }
+    var domainRenderer = liveRenderer("domains");
+    var markerRenderer = liveRenderer("overlayPane");
     var domainUi = document.getElementById("map-domain-ui");
     fetch(DOMAINS_URL).then(function (r) {
       if (!r.ok) throw new Error("no domain file");
       return r.json();
     }).then(function (data) {
-      var layer = L.geoJSON(data, {
+      domainData = {
+        type: "FeatureCollection",
+        features: (data.features || []).filter(function (f) { return domainOf(f) !== null; }).map(function (f) {
+          var d = domainOf(f);
+          return { type: "Feature", geometry: f.geometry, properties: { color: d.color, name: d.name } };
+        })
+      };
+      addVectorDomains();
+      domainLayer = L.geoJSON(data, {
         pane: "domains",
+        renderer: domainRenderer,
         smoothFactor: 0,          // draw every vertex: no simplification that changes with the zoom
         attribution: DOMAINS_CREDIT,
         filter: function (f) { return domainOf(f) !== null; },
         style: function (f) {
-          return { stroke: false, fillColor: domainOf(f).color, fillOpacity: DOMAIN_OPACITY };
+          return { stroke: false, fillColor: domainOf(f).color, fillOpacity: vector ? 0 : domainOpacity };
         },
         onEachFeature: function (f, l) { l.bindTooltip(domainOf(f).name + " domain", { sticky: true }); }
       }).addTo(map);
       if (domainUi) domainUi.hidden = false;
-      var slider = document.getElementById("map-opacity");
-      var sliderValue = document.getElementById("map-opacity-value");
-      if (slider) {
-        slider.value = String(Math.round(DOMAIN_OPACITY * 100));
-        var showOpacity = function () {
-          // At 0 % the layer is removed, so its hover labels disappear too.
-          if (slider.value === "0") { layer.remove(); } else { layer.addTo(map); }
-          layer.setStyle({ fillOpacity: slider.value / 100 });
-          if (sliderValue) sliderValue.textContent = slider.value + " %";
-        };
-        slider.addEventListener("input", showOpacity);
-        showOpacity();
-      }
     }).catch(function () { /* no file: the map shows the basemap and the forests only */ });
 
     var rows = document.querySelectorAll("tr.forest-row");
@@ -416,6 +564,7 @@
     }
     var markers = FORESTS.map(function (f, i) {
       var m = L.circleMarker([f[1], f[2]], {
+        renderer: markerRenderer,
         color: "#000000",
         fillColor: "#ff0000",
         fillOpacity: 0.9
@@ -441,7 +590,8 @@
       return m;
     });
 
-    map.on("zoomend", function () { markers.forEach(sizeMarker); });
+    // "zoom" fires at every frame of a flight, so the markers keep their real-world size throughout.
+    map.on("zoom", function () { markers.forEach(sizeMarker); });
 
     rows.forEach(function (r) {
       function pick() {
@@ -462,12 +612,6 @@
     if (reset) reset.addEventListener("click", function () {
       map.closePopup();
       map.flyToBounds(home, { padding: HOME_PADDING, duration: 0.6 });
-      // Also put the bioclimatic domain opacity back to its default.
-      var slider = document.getElementById("map-opacity");
-      if (slider) {
-        slider.value = String(Math.round(DOMAIN_OPACITY * 100));
-        slider.dispatchEvent(new Event("input"));
-      }
     });
   }
 
@@ -521,6 +665,7 @@
 
   function start() {
     keepCompoundsTogether(document.body);
+    inlineFigures();
     bindTheme();
     initMap();
     renderExplorer();

@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SilvaScenes</title>
+<title>SilvaScenes website</title>
+<meta name="claude:search" content="Project website for the SilvaScenes dataset of under-canopy forest images for tree detection and species classification. Visitors read the abstract, explore an interactive map of collection forests over bioclimatic domains, browse a species explorer and copy the citation. Clean academic project page in green and white with light and dark themes." />
 <meta name="description" content="SilvaScenes: a benchmark dataset of under-canopy images for instance segmentation of tree species in natural forests. 319 images, 2818 trees, 36 species across Quebec, Canada." />
 <meta property="og:title" content="SilvaScenes: Challenges of Automating Tree Detection and Species Classification from Under-Canopy Images in Natural Forests" />
 <meta property="og:description" content="A benchmark dataset of handheld, ground-level RGB images for instance segmentation of tree species in natural forests." />
-<meta property="og:image" content="static/images/annotated_example.jpg" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,100..125,500..800;1,100..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" />
+<meta property="og:image" content="https://norlab-ulaval.github.io/SilvaScenes/static/images/annotated_example.jpg" />
+<link rel="preload" href="static/fonts/google-sans-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="static/css/fonts.css" />
 <link rel="stylesheet" href="static/vendor/leaflet/leaflet.css" />
-<link rel="stylesheet" href="static/css/index.css" />
+<link rel="stylesheet" href="static/vendor/maplibre/maplibre-gl.css" />
+<link rel="stylesheet" href="static/css/index.css?v=20261217f" />
 
 <script>
   /* Light by default; dark only if the visitor chose it before. */
@@ -100,7 +101,7 @@
 
     <figure class="teaser">
       <button class="zoom" type="button" aria-label="Enlarge the annotated example image">
-        <img src="static/images/annotated_example.jpg" width="2196" height="1646"
+        <img src="static/images/annotated_example.svg" width="2142" height="1606"
              alt="Under-canopy forest scene with tree trunks outlined in species-specific colours: yellow birch, red spruce, red maple, sugar maple, and eastern hemlock, with callouts for occlusion, a bright area, and a shaded area." />
       </button>
       <figcaption>
@@ -145,16 +146,13 @@
         <div class="map-frame">
           <!-- The static figure is shown until the interactive map loads, and stays if scripts are off. -->
           <div class="map" id="forest-map" role="region" aria-label="Interactive map of the 11 collection areas">
-            <img src="static/images/collection_map.png" width="2208" height="1264"
+            <img src="static/images/collection_map.svg" width="2365" height="1346"
                  alt="Map of southern Quebec showing the 11 collection areas, from Châteauguay and Rigaud near Montreal to Forêt Montmorency and Lac Sept-Îles north of Quebec City, over the five bioclimatic domains." />
           </div>
           <p class="map-note" id="map-note" hidden>The basemap could not be loaded here, so only the forest markers are shown.</p>
           <div class="map-controls" id="map-controls" hidden>
             <div class="map-domain-ui" id="map-domain-ui" hidden>
-              <label class="map-opacity" for="map-opacity">Bioclimatic domains
-                <input type="range" id="map-opacity" min="0" max="100" step="5" value="60" />
-                <span class="num" id="map-opacity-value">60 %</span>
-              </label>
+              <span class="ctl-label">Bioclimatic domains</span>
               <span class="map-legend">
                 <span><i class="swatch sw-bfwb"></i>Balsam fir&ndash;White birch</span>
                 <span><i class="swatch sw-bfyb"></i>Balsam fir&ndash;Yellow birch</span>
@@ -234,7 +232,7 @@
     <!-- Bark mosaic -->
     <figure>
       <button class="zoom" type="button" aria-label="Enlarge the bark mosaic">
-        <img src="static/images/bark_mosaic.jpg" width="2600" height="1148" loading="lazy"
+        <img src="static/images/bark_mosaic.svg" width="2378" height="1055" loading="lazy" data-inline
              alt="Two bark crops for each of the 21 most common species, from yellow birch to eastern hemlock, showing how varied bark is within a species and how similar it can be between species." />
       </button>
       <figcaption>Bark from the 21 most common species, cropped from the full 102&nbsp;MP images. Maples share many characteristics with other species such as red oak and white elm, and vary widely among themselves with size and age. Brightness and green hue were adjusted to account for scene illumination and colour bleeding from dense canopies.</figcaption>
@@ -256,7 +254,7 @@
       <figure>
         <div class="plate">
           <button class="zoom" type="button" aria-label="Enlarge the dataset statistics">
-            <img src="static/images/dataset_statistics.png" width="2170" height="525" loading="lazy"
+            <img src="static/images/dataset_statistics.svg" width="2360" height="580" loading="lazy" data-inline
                  alt="Four histograms: trees per image with a median of 9, species per image with a median of 3, tree width in pixels with a median of 218, and tree occlusion with a median in the 0 to 25 percent bin." />
           </button>
         </div>
@@ -327,9 +325,12 @@
 <dialog class="lightbox" id="lightbox" aria-label="Enlarged figure">
   <form method="dialog"><button type="submit">Close</button></form>
   <img src="" alt="" />
+  <div class="lightbox-panel" hidden></div>
 </dialog>
 
 <script src="static/vendor/leaflet/leaflet.js"></script>
-<script src="static/js/index.js"></script>
+<script src="static/vendor/maplibre/maplibre-gl.js"></script>
+<script src="static/vendor/maplibre/leaflet-maplibre-gl.js"></script>
+<script src="static/js/index.js?v=20261217f"></script>
 
 </body></html>
